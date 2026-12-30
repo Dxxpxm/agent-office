@@ -136,6 +136,12 @@ def create_server(host: str = "127.0.0.1", port: int = 8765, db_path: Path | str
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Windows consoles may use cp1252; never let a non-ASCII banner character crash startup.
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
     parser = argparse.ArgumentParser(description="Agent Office — see your OpenCode agents at work.")
     parser.add_argument("--port", type=int, default=8765, help="Port on 127.0.0.1 (default: 8765)")
     parser.add_argument("--db", help="Path to OpenCode's opencode.db (default: ~/.local/share/opencode/opencode.db)")
