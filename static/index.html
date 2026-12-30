@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A local, live floor plan of your OpenCode agents at work.">
+  <meta name="theme-color" content="#0C211F">
+  <title>Agent Office</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div id="app" class="app">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Agent Office home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none">
+            <rect x="3" y="3" width="26" height="26" rx="6" fill="#16302C"/>
+            <rect x="6.5" y="6.5" width="9" height="8" rx="2" fill="#8BB8D6"/>
+            <rect x="17.5" y="6.5" width="8" height="8" rx="2" fill="#F0C766"/>
+            <rect x="6.5" y="16.5" width="11" height="9" rx="2" fill="#8FD0C7"/>
+            <rect x="19.5" y="16.5" width="6" height="9" rx="2" fill="#E7A7A0"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">Agent Office</span>
+          <span class="brand-sub">OpenCode floor view</span>
+        </span>
+      </a>
+
+      <div class="topbar-mid">
+        <span id="sourceChip" class="chip chip-idle"><i></i><span id="sourceChipText">Connecting</span></span>
+        <span id="floorSummary" class="topbar-summary">Reading the floor…</span>
+      </div>
+
+      <div class="topbar-actions">
+        <label class="picker" for="projectSelect">
+          <span class="sr-only">Project</span>
+          <select id="projectSelect" aria-label="Project" disabled></select>
+        </label>
+        <button id="archiveBtn" class="btn btn-ghost" type="button" disabled>
+          All sessions <span id="archiveCount" class="count">0</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="floor-panel" aria-label="Office floor">
+        <div id="floorWrap" class="floor-wrap">
+          <svg id="floor" viewBox="0 0 1280 840" role="group" aria-label="Agent office floor plan"></svg>
+        </div>
+
+        <div id="floorError" class="floor-error" hidden>
+          <div class="error-mark" aria-hidden="true">!</div>
+          <h2 id="errTitle">Live floor unavailable</h2>
+          <p id="errBody"></p>
+          <pre id="errDetail" class="error-detail" hidden></pre>
+          <p id="errHint" class="error-hint" hidden></p>
+          <div class="error-actions">
+            <button id="retryBtn" class="btn btn-dark" type="button">Try again</button>
+            <a class="btn btn-gold" href="?demo=1">Open demo floor</a>
+          </div>
+        </div>
+
+        <div id="floorFoot" class="floor-foot">
+          <span>Click a coworker to see their task and recent trail.</span>
+          <span id="lastUpdated" class="mono" aria-live="off"></span>
+        </div>
+      </section>
+
+      <aside id="sidebar" class="sidebar" aria-label="Coworker details">
+        <div class="skeleton" aria-hidden="true">
+          <span class="sk sk-title"></span>
+          <span class="sk sk-line"></span>
+          <span class="sk sk-row"></span>
+          <span class="sk sk-row"></span>
+          <span class="sk sk-row"></span>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <dialog id="archiveDialog" class="archive" aria-labelledby="archiveTitle">
+    <div class="archive-head">
+      <div>
+        <h2 id="archiveTitle">All sessions</h2>
+        <p id="archiveLede" class="archive-lede"></p>
+      </div>
+      <button id="archiveClose" class="icon-btn" type="button" aria-label="Close session list">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div id="archiveList" class="archive-list"></div>
+  </dialog>
+
+  <script src="/static/config.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
