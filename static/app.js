@@ -43,6 +43,10 @@
     timer: null,
     sidebarKey: null,
     projectSig: "",
+    view: "office", // "office" or "party"
+    zoom: 1.0,
+    customPositions: {},
+    dragging: null,
   };
 
   const $ = (sel) => document.querySelector(sel);
@@ -68,6 +72,12 @@
     archiveLede: $("#archiveLede"),
     archiveList: $("#archiveList"),
     archiveClose: $("#archiveClose"),
+    viewOffice: $("#viewOffice"),
+    viewParty: $("#viewParty"),
+    zoomIn: $("#zoomIn"),
+    zoomOut: $("#zoomOut"),
+    zoomReset: $("#zoomReset"),
+    toasts: $("#toasts"),
   };
 
   // ── Small helpers ─────────────────────────────────────────
@@ -356,12 +366,173 @@
     </g>`;
   }
 
+  // ── Pool Party scene ─────────────────────────────────────
+
+  const PARTY_ZONES = {
+    research:      { x: 44,  y: 48,  w: 300, h: 176 },
+    engineering:   { x: 356, y: 48,  w: 300, h: 176 },
+    design:        { x: 668, y: 48,  w: 300, h: 176 },
+    "front-office":{ x: 980, y: 48,  w: 256, h: 176 },
+    quality:       { x: 44,  y: 640, w: 300, h: 152 },
+    docs:          { x: 356, y: 640, w: 300, h: 152 },
+    trading:       { x: 668, y: 640, w: 300, h: 152 },
+    video:         { x: 980, y: 640, w: 256, h: 152 },
+  };
+  const POOL = { x: 320, y: 296, w: 640, h: 300 };
+
+  function partyScene(data, now) {
+    const c = data.counts || {};
+    const deptMap = new Map((data.departments || []).map((d) => [d.id, d]));
+    const working = (data.agents || []).filter((a) => a.status === "working");
+    const poolSeats = 4;
+    const inPool = working.slice(0, poolSeats);
+    const poolSet = new Set(inPool.map((a) => a.id));
+    const byZone = new Map(Object.keys(PARTY_ZONES).map((z) => [z, []]));
+    for (const agent of data.agents || []) {
+      if (poolSet.has(agent.id)) continue;
+      const bucket = byZone.get(agent.department);
+      if (bucket) bucket.push(agent);
+    }
+
+    let out = `<defs>
+      <pattern id="poolTile" width="26" height="26" patternUnits="userSpaceOnUse">
+        <path d="M26 0H0V26" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1.2"/>
+      </pattern>
+      <linearGradient id="waterGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#5fc6dc"/>
+        <stop offset="1" stop-color="#2f9fb8"/>
+      </linearGradient>
+    </defs>`;
+
+    // deck
+    out += `<g class="building">
+      <rect class="building-base" x="20" y="20" width="1240" height="800" rx="30" fill="#F2E9D8" stroke="#16302C" stroke-opacity="0.22" stroke-width="2"/>
+      <g>
+        ${Array.from({ length: 16 }, (_, i) =>
+          `<line x1="${40 + i * 76}" y1="26" x2="${40 + i * 76}" y2="814" stroke="#16302C" stroke-opacity="0.05" stroke-width="1"/>`).join("")}
+      </g>
+    </g>`;
+
+    // pool
+    out += `<g class="pool-wrap">
+      <rect x="${POOL.x - 14}" y="${POOL.y - 14}" width="${POOL.w + 28}" height="${POOL.h + 28}" rx="26" fill="#E8DDC8" stroke="#16302C" stroke-opacity="0.15"/>
+      <rect x="${POOL.x}" y="${POOL.y}" width="${POOL.w}" height="${POOL.h}" rx="18" fill="url(#waterGrad)"/>
+      <rect x="${POOL.x}" y="${POOL.y}" width="${POOL.w}" height="${POOL.h}" rx="18" fill="url(#poolTile)"/>
+      ${[0.2, 0.5, 0.8].map((t, i) =>
+        `<circle class="ripple" cx="${POOL.x + POOL.w * t}" cy="${POOL.y + POOL.h * (0.3 + 0.4 * t)}" r="34" style="animation-delay:${i * 1.2}s"/>`).join("")}
+      <circle cx="${POOL.x + 60}" cy="${POOL.y + 60}" r="16" fill="none" stroke="#E7A7A0" stroke-width="7" opacity="0.7"/>
+      <circle cx="${POOL.x + POOL.w - 56}" cy="${POOL.y + POOL.h - 56}" r="14" fill="none" stroke="#F0C766" stroke-width="7" opacity="0.7"/>
+    </g>`;
+
+    // people in the pool (working)
+    inPool.forEach((agent, i) => {
+      const px = POOL.x + 90 + i * (POOL.w - 180) / (poolSeats - 1);
+      const py = POOL.y + (i % 2 === 0 ? POOL.h * 0.36 : POOL.h * 0.64);
+      out += partyPerson(agent, px, py, deptMap.get(agent.department), agent.id === state.selectedId, now, true);
+    });
+
+    // zone pads
+    for (const [zoneId, z] of Object.entries(PARTY_ZONES)) {
+      const dept = deptMap.get(zoneId) || { name: zoneId, accent: "#2D6E99", tint: "#D8E8F3" };
+      const list = byZone.get(zoneId) || [];
+      const cap = Math.floor(z.w / 84);
+      const shown = list.slice(0, cap);
+      const extra = list.length - shown.length;
+      out += `<g class="zone pad${list.length ? " has-live" : ""}" data-zone="${esc(zoneId)}" style="--accent:${esc(dept.accent)}">
+        <rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" rx="16" fill="${esc(dept.tint)}" stroke="${esc(dept.accent)}" stroke-opacity="0.35" stroke-width="1.5"/>
+        <text class="room-name" x="${z.x + 16}" y="${z.y + 26}" fill="${esc(dept.accent)}">${esc(dept.name)}</text>
+        ${list.length ? `<text class="room-count" x="${z.x + z.w - 16}" y="${z.y + 25}" text-anchor="end">${extra > 0 ? `${shown.length} of ${list.length}` : `${list.length} here`}</text>` : ""}
+      </g>`;
+      shown.forEach((agent, i) => {
+        const lx = z.x + 42 + i * 84;
+        const ly = z.y + (z.h > 160 ? z.h * 0.58 : z.h * 0.62);
+        out += partyPerson(agent, lx, ly, dept, agent.id === state.selectedId, now, false);
+      });
+    }
+
+    // bar counter (atrium replacement)
+    out += `<g class="bar" transform="translate(44 268)">
+      <rect x="0" y="0" width="230" height="76" rx="12" fill="#15332F"/>
+      <rect x="0" y="0" width="230" height="76" rx="12" fill="none" stroke="#FFFFFF" stroke-opacity="0.1"/>
+      <circle class="board-dot" cx="20" cy="22" r="4.2" fill="#48D5A8"/>
+      <text class="board-label" x="32" y="26">The Bar</text>
+      <text class="board-number" x="14" y="64" font-size="34">${c.live || 0}</text>
+      <text class="board-sub" x="64" y="46">live right now</text>
+      <text class="board-muted" x="64" y="62">of ${c.sessions || 0} sessions</text>
+    </g>`;
+
+    return out;
+  }
+
+  function partyPerson(agent, cx, cy, dept, selected, now, inPool) {
+    const status = ["working", "thinking", "waiting", "away"].includes(agent.status) ? agent.status : "away";
+    const seed = hashInt(agent.id);
+    const skin = SKINS[seed % SKINS.length];
+    const hair = HAIRS[(seed >>> 5) % HAIRS.length];
+    const dotColor = STATUS_COLORS[status];
+    const displayName = String(agent.name || "Agent").slice(0, 11);
+    const shortTask = String(agent.task || "").replace(/\s+/g, " ").slice(0, 60);
+    const aria = `${agent.name}, ${agent.role}. ${agent.status_label}. ${shortTask}`;
+    const accent = dept ? dept.accent : "#2D6E99";
+    const isCustom = state.customPositions[agent.id];
+    const tx = isCustom ? isCustom.x : cx;
+    const ty = isCustom ? isCustom.y : cy;
+
+    let body;
+    if (inPool) {
+      body = `<g class="pool-person st-${status}">
+        <ellipse cx="0" cy="10" rx="26" ry="8" fill="#FFFFFF" opacity="0.35"/>
+        <circle cx="0" cy="-6" r="12" fill="${skin}" stroke="#16302C" stroke-opacity="0.25"/>
+        <path d="M-12 -8 A12 12 0 0 1 12 -8 Q0 -20 -12 -8" fill="${hair}"/>
+        <circle cx="-4" cy="-6" r="1.1" fill="#17302C"/><circle cx="4" cy="-6" r="1.1" fill="#17302C"/>
+        <rect x="-16" y="8" width="32" height="10" rx="5" fill="${accent}"/>
+        <path class="splash s1" d="M-30 2 q4 -4 0 -8" stroke="#FFFFFF" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.7"/>
+        <path class="splash s2" d="M30 2 q4 -4 0 -8" stroke="#FFFFFF" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.7"/>
+      </g>`;
+    } else if (status === "away") {
+      body = `<g class="lounge-l">
+        <rect x="-26" y="6" width="52" height="12" rx="4" fill="#C8915A"/>
+        <rect x="-22" y="-4" width="34" height="14" rx="6" fill="${accent}" opacity="0.9"/>
+        <circle cx="-16" cy="3" r="7.5" fill="${skin}" stroke="#16302C" stroke-opacity="0.2"/>
+        <text class="zzz" x="12" y="-6">z z</text>
+      </g>`;
+    } else {
+      body = `<g class="lounge-r st-${status}">
+        <rect x="-26" y="4" width="52" height="12" rx="4" fill="#C8915A"/>
+        <path d="M-24 4 L-14 -6 L24 -6 L30 4 Z" fill="${accent}" opacity="0.85"/>
+        <circle cx="-8" cy="0" r="8" fill="${skin}" stroke="#16302C" stroke-opacity="0.2"/>
+        <path d="M-15 -2 A8 8 0 0 1 -1 -2 Q-8 -10 -15 -2" fill="${hair}"/>
+        <circle cx="-10.5" cy="-1" r="1" fill="#17302C"/><circle cx="-5.5" cy="-1" r="1" fill="#17302C"/>
+        ${status === "thinking" ? `<g class="thoughts"><circle class="thought-dot" cx="8" cy="-14" r="2.4"/><circle class="thought-dot t2" cx="13" cy="-18" r="1.8"/><circle class="thought-dot t3" cx="17.5" cy="-21" r="1.2"/></g>` : ""}
+        ${status === "waiting" ? `<g class="drink"><rect x="20" y="-4" width="8" height="10" rx="2" fill="#E7A7A0"/><rect x="21.5" y="-8" width="2" height="4" fill="#C48924"/><path d="M22 -8 L26 -12" stroke="#C48924" stroke-width="1.5"/></g>` : ""}
+      </g>`;
+    }
+
+    return `<g class="agent agent-party is-${inPool ? "pool" : "deck"} ${agent.is_live ? "is-live" : "is-away"} st-${status}${selected ? " is-selected" : ""}" data-session="${esc(agent.id)}" transform="translate(${tx.toFixed(1)} ${ty.toFixed(1)})" tabindex="0" role="button" aria-label="${esc(aria)}">
+      <rect class="sel-ring" x="-36" y="-28" width="72" height="60" rx="14" fill="none" stroke="${esc(accent)}" stroke-width="2.6" stroke-dasharray="7 6" stroke-linecap="round"/>
+      ${body}
+      <g class="nameplate">
+        <rect x="-42" y="22" width="84" height="21" rx="10.5" fill="#FFFDF8" fill-opacity="0.94" stroke="#16302C" stroke-opacity="0.18"/>
+        <circle cx="-31" cy="32.5" r="3.4" fill="${dotColor}"/>
+        <text class="nameplate-text" x="-23.5" y="36.7">${esc(displayName)}</text>
+      </g>
+    </g>`;
+  }
+
+
   // ── Floor ─────────────────────────────────────────────────
 
   function renderFloor() {
     const data = state.data;
     if (!data) return;
     const now = Date.now();
+
+    if (state.view === "party") {
+      els.floor.innerHTML = partyScene(data, now);
+      applyZoom();
+      return;
+    }
+
     const deptMap = new Map((data.departments || []).map((d) => [d.id, d]));
     const byDept = new Map(ROOMS.map((r) => [r.id, []]));
     for (const agent of data.agents || []) {
@@ -411,6 +582,12 @@
 
     out += renderAtrium(data, now);
     els.floor.innerHTML = out;
+    applyZoom();
+    // apply custom drag positions to office view
+    for (const [sid, pos] of Object.entries(state.customPositions)) {
+      const el = els.floor.querySelector(`.agent[data-session="${CSS.escape(sid)}"]`);
+      if (el) el.setAttribute("transform", `translate(${pos.x} ${pos.y})`);
+    }
   }
 
   // ── Sidebar ───────────────────────────────────────────────

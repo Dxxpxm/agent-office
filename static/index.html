@@ -46,6 +46,17 @@
 
     <main class="layout">
       <section class="floor-panel" aria-label="Office floor">
+        <div class="floor-head">
+          <div class="view-tabs" role="tablist" aria-label="Floor view">
+            <button id="viewOffice" class="tab is-on" role="tab" aria-selected="true" type="button">Office floor</button>
+            <button id="viewParty" class="tab" role="tab" aria-selected="false" type="button">Pool party</button>
+          </div>
+          <div class="zoom-controls" aria-label="Zoom">
+            <button id="zoomOut" class="icon-btn" type="button" aria-label="Zoom out">&#8722;</button>
+            <button id="zoomReset" class="icon-btn zoom-label" type="button">100%</button>
+            <button id="zoomIn" class="icon-btn" type="button" aria-label="Zoom in">+</button>
+          </div>
+        </div>
         <div id="floorWrap" class="floor-wrap">
           <svg id="floor" viewBox="0 0 1280 840" role="group" aria-label="Agent office floor plan"></svg>
         </div>
@@ -63,9 +74,10 @@
         </div>
 
         <div id="floorFoot" class="floor-foot">
-          <span>Click a coworker to see their task and recent trail.</span>
+          <span>Click a coworker to see their task. Drag them between zones · Ctrl+scroll to zoom.</span>
           <span id="lastUpdated" class="mono" aria-live="off"></span>
         </div>
+        <div id="toasts" class="toasts" aria-live="polite"></div>
       </section>
 
       <aside id="sidebar" class="sidebar" aria-label="Coworker details">
